@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+*.pem
+*.key
+**/__pycache__
+data
+artifacts/*
+!artifacts/champion/
+artifacts/champion/*
+!artifacts/champion/model.joblib
+!artifacts/champion/metrics.json
+!artifacts/batch_stats.json
