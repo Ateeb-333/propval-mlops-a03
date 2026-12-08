@@ -1,0 +1,50 @@
+name: Container verification
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  serving:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate champion and batch artifacts
+        env:
+          SCIKIT_LEARN_DATA: ${{ runner.temp }}/sklearn-data
+          OPENBLAS_NUM_THREADS: '2'
+          OMP_NUM_THREADS: '2'
+        run: |
+          python -m pip install -r requirements-ml.txt httpx==0.28.1
+          python -m include.ml.load_data
+          python -m include.ml.train
+          python -m include.ml.evaluate
+          python verify_ml.py
+      - name: Build and verify the serving container
+        run: |
+          mkdir -p evidence
+          (
+            set -ex
+            docker build -t propval-api:verification .
+            docker run -d --name propval-verification -p 127.0.0.1:8000:8000 propval-api:verification
+            curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8000/health
+            test "$(docker exec propval-verification id -u)" = 10001
+            python client/test_client.py --output evidence/docker-endpoint-matrix.json
+            python -m client.measure http://127.0.0.1:8000/predict
+            docker ps --filter name=propval-verification
+          ) 2>&1 | tee evidence/docker-verification.txt
+      - name: Collect container logs
+        if: always()
+        run: |
+          mkdir -p evidence
+          docker logs propval-verification > evidence/docker-server.txt 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docker-verification
+          path: evidence/
