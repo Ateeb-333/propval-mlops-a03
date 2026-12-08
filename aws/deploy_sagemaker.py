@@ -45,7 +45,7 @@ def main():
         training_uri = session.upload_data(str(training), key_prefix=f"{args.name}/train")
         estimator = SKLearn(
             entry_point="sagemaker_train.py", source_dir=str(source), role=args.role_arn,
-            framework_version="1.9-0", py_version="py312", instance_count=1,
+            framework_version="1.2-1", py_version="py3", instance_count=1,
             instance_type="ml.m5.xlarge", sagemaker_session=session, base_job_name=args.name,
             output_path=f"s3://{session.default_bucket()}/{args.name}/output",
             code_location=f"s3://{session.default_bucket()}/{args.name}/code",
