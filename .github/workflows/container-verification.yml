@@ -27,12 +27,13 @@ jobs:
           python verify_ml.py
       - name: Build and verify the serving container
         run: |
+          set -o pipefail
           mkdir -p evidence
           (
-            set -ex
+            set -euxo pipefail
             docker build -t propval-api:verification .
             docker run -d --name propval-verification -p 127.0.0.1:8000:8000 propval-api:verification
-            curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8000/health
+            curl --retry 15 --retry-all-errors --retry-delay 1 --fail http://127.0.0.1:8000/health
             test "$(docker exec propval-verification id -u)" = 10001
             python client/test_client.py --output evidence/docker-endpoint-matrix.json
             python -m client.measure http://127.0.0.1:8000/predict
@@ -43,7 +44,7 @@ jobs:
           python -m pip install streamlit==1.41.1 playwright==1.51.0
           python -m playwright install chromium
           python -m streamlit run frontend/app.py --server.port 8501 --server.headless true --browser.gatherUsageStats false > evidence/streamlit-runner.txt 2>&1 &
-          curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8501/_stcore/health
+          curl --retry 15 --retry-all-errors --retry-delay 1 --fail http://127.0.0.1:8501/_stcore/health
           python client/browser_evidence.py --output evidence
       - name: Collect container logs
         if: always()

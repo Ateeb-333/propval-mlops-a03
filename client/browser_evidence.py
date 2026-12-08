@@ -14,7 +14,7 @@ def main():
         browser = playwright.chromium.launch()
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.goto("http://127.0.0.1:8000/docs")
-        expect(page.get_by_text("PropVal Analytics", exact=True)).to_be_visible(timeout=15000)
+        expect(page.get_by_role("heading", name="PropVal Analytics", exact=False)).to_be_visible(timeout=15000)
         page.screenshot(path=args.output / "swagger.png", full_page=True)
         page.goto("http://127.0.0.1:8501")
         predict = page.get_by_role("button", name="Predict", exact=True)
