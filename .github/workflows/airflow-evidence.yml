@@ -1,0 +1,32 @@
+name: Airflow browser evidence
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/airflow-evidence.yml
+      - client/airflow_browser_evidence.py
+      - client/capture_airflow_run.sh
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Airflow and browser test tools
+        run: |
+          python -m pip install apache-airflow==3.1.0 --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.1.0/constraints-3.12.txt
+          python -m pip install -r requirements-ml.txt playwright==1.51.0
+          python -m playwright install chromium
+      - name: Run promotion, scoring retries, and recovery
+        run: bash client/capture_airflow_run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: airflow-evidence
+          path: airflow-evidence/
