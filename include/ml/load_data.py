@@ -81,8 +81,7 @@ def export_and_partition_data(
     eval_holdout_df.to_csv(paths["eval_holdout"], index=False)
     incoming_scoring_df.to_csv(paths["incoming_scoring"], index=False)
 
-    # TODO (Optional Extension): Add basic dataset summary logging (row counts,
-    # target mean/std) when integrating this step into your Airflow DAGs.
+    print(f"Target mean: {df[TARGET_COLUMN].mean():.4f}; std: {df[TARGET_COLUMN].std():.4f}")
     print(f"Exported California Housing splits to '{out_path.resolve()}':")
     print(f"  baseline_train.csv   : {len(baseline_df):,} rows")
     print(f"  new_batch.csv        : {len(new_batch_df):,} rows")

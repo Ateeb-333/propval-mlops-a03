@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Tuple
 
+import numpy as np
 import pandas as pd
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
@@ -49,10 +50,16 @@ def validate_dataframe(df: pd.DataFrame, require_target: bool = True) -> None:
     if non_numeric:
         raise ValueError(f"Non-numeric columns detected: {non_numeric}")
 
-    # TODO (Milestone 1 — Airflow Validation): Add domain-range assertions here
-    # (for example: MedInc > 0, HouseAge >= 0, AveRooms > 0, Population > 0,
-    # Latitude in [32.0, 42.5], Longitude in [-125.0, -114.0]) and raise
-    # ValueError if any records violate these bounds.
+    if not np.isfinite(df[expected].to_numpy()).all():
+        raise ValueError("Input contains non-finite values")
+    invalid = (
+        (df[["MedInc", "AveRooms", "AveBedrms", "Population", "AveOccup"]] <= 0).any(axis=1)
+        | (df["HouseAge"] < 0)
+        | ~df["Latitude"].between(32.0, 42.5)
+        | ~df["Longitude"].between(-125.0, -114.0)
+    )
+    if invalid.any():
+        raise ValueError(f"{invalid.sum()} rows violate the California Housing bounds")
 
 
 def split_features_target(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Series]:

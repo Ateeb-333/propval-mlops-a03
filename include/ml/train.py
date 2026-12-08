@@ -20,6 +20,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+from threadpoolctl import threadpool_limits
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import Pipeline
@@ -35,22 +36,20 @@ def build_model_pipeline(model_name: str, random_state: int = 42) -> Pipeline:
     name = model_name.lower().strip()
 
     if name == "ridge":
-        estimator = Ridge(alpha=1.0)
+        estimator = Ridge(alpha=1.0, random_state=random_state)
     elif name == "random_forest":
-        # TODO (Milestone 1 — Model A): Tune hyperparameters (e.g., n_estimators,
-        # max_depth, min_samples_leaf) to beat the Champion v1.0 baseline.
         estimator = RandomForestRegressor(
-            n_estimators=100,
-            max_depth=16,
+            n_estimators=140,
+            max_depth=20,
+            min_samples_leaf=2,
             random_state=random_state,
-            n_jobs=-1,
+            n_jobs=2,
         )
     elif name == "hist_gb":
-        # TODO (Milestone 1 — Model B): Tune hyperparameters (e.g., max_iter,
-        # learning_rate, max_depth, l2_regularization) to beat the baseline.
         estimator = HistGradientBoostingRegressor(
-            max_iter=150,
-            learning_rate=0.08,
+            max_iter=300,
+            learning_rate=0.06,
+            l2_regularization=0.2,
             max_depth=8,
             random_state=random_state,
         )
@@ -79,7 +78,8 @@ def train_model(
     X_train, y_train = split_features_target(df)
 
     pipeline = build_model_pipeline(model_name=model_name, random_state=random_state)
-    pipeline.fit(X_train, y_train)
+    with threadpool_limits(limits=2):
+        pipeline.fit(X_train, y_train)
 
     out_file = Path(output_path)
     out_file.parent.mkdir(parents=True, exist_ok=True)

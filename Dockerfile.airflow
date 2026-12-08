@@ -1,0 +1,2 @@
+FROM astrocrpublic.azurecr.io/runtime:3.1-0
+ENV PYTHONPATH=/usr/local/airflow OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2
