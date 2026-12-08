@@ -68,13 +68,14 @@ Use the regional AWS Console to confirm unused allowances before creating resour
 
 ### Task 6 | SageMaker managed training and Serverless Inference
 
-Activate the virtual environment and configure the AWS CLI through an existing authorized session. Use a SageMaker execution role with read/write access to the assignment's session-bucket prefix and permission to run the official scikit-learn container. Do not embed credentials in files. The deployment uses one short `ml.m5.xlarge` job, an official SageMaker scikit-learn container for both training and serving, one 2,048 MB on-demand endpoint, and max concurrency 2. The local winning estimator recipe is retrained inside the managed container.
+Use a separate Python 3.12 virtual environment for the SageMaker SDK. Its pandas constraint conflicts with the pinned pandas in the local serving environment. Configure the AWS CLI through an existing authorized session. Use a SageMaker execution role with read/write access to the assignment's session-bucket prefix and permission to run the official scikit-learn container. Do not embed credentials in files. The deployment uses one short `ml.m5.xlarge` job, an official SageMaker scikit-learn container for both training and serving, one 2,048 MB on-demand endpoint, and max concurrency 2. The local winning estimator recipe is retrained inside the managed container.
 
 ```sh
-python -m pip install -r aws/requirements-deploy.txt
+python3.12 -m venv .aws-venv
+.aws-venv/bin/python -m pip install -r aws/requirements-deploy.txt
 export AWS_REGION=us-east-1 SAGEMAKER_ENDPOINT_NAME=propval-a03-unique
 export SAGEMAKER_ROLE_ARN='arn:aws:iam::ACCOUNT_ID:role/SageMakerExecutionRole'
-python -m aws.deploy_sagemaker --region "$AWS_REGION" --name "$SAGEMAKER_ENDPOINT_NAME" \
+.aws-venv/bin/python -m aws.deploy_sagemaker --region "$AWS_REGION" --name "$SAGEMAKER_ENDPOINT_NAME" \
   --role-arn "$SAGEMAKER_ROLE_ARN" --free-tier-confirmed
 aws sagemaker describe-endpoint --endpoint-name "$SAGEMAKER_ENDPOINT_NAME" --region "$AWS_REGION"
 ```
@@ -128,11 +129,11 @@ sudo docker run -d --name propval-api -p 8000:8000 \
   -e "SAGEMAKER_ENDPOINT_NAME=$SAGEMAKER_ENDPOINT_NAME" propval-api:1.0
 ```
 
-From the laptop rerun the client with `--inference-source sagemaker`, then record first-observed and warm requests with `client.measure`. For Task 8 the Lambda must reach TCP 8000. With the public EC2 routing in this brief, add temporary TCP 8000 access for the Lambda verification window and remove it during teardown. Treat that port and the Function URL as public during the test.
+From the laptop rerun the client with `--inference-source sagemaker`, then record first-observed and warm requests with `client.measure`. For Task 8, attach Lambda to a subnet in the EC2 instance's VPC using its own security group. Permit TCP 8000 on the EC2 security group from that Lambda security group only. Keep direct EC2 ingress restricted to the test client.
 
 ### Task 8 | Lambda proxy and cleanup
 
-Create a Python 3.12 function using the contents of `aws/lambda_function.py`. Use handler `lambda_function.handler`, a 30-second timeout, a logging role, and environment variable `EC2_API_URL=http://EC2_PUBLIC_IP:8000`. Deploy and create a Function URL with auth type NONE for the requested test only. The Console configures the Function URL's resource policy. Capture curl output, latency samples, Lambda invocation status and CloudWatch logs.
+Create a Python 3.12 function using the contents of `aws/lambda_function.py`. Use handler `lambda_function.handler`, a 30-second timeout, a logging role, and environment variable `EC2_API_URL=http://EC2_PRIVATE_IP:8000`. Use an execution role with the VPC network interface and CloudWatch logging permissions needed by Lambda. Deploy and create a Function URL with auth type NONE for the requested test only. The Console configures the Function URL's resource policy. Capture curl output, latency samples, Lambda invocation status and CloudWatch logs.
 
 ```sh
 export FUNCTION_URL=https://YOUR_FUNCTION_URL/
@@ -142,7 +143,7 @@ curl -si -H 'Content-Type: application/json' --data '{"MedInc":4}' "$FUNCTION_UR
 python -m client.measure "$FUNCTION_URL"
 ```
 
-After evidence collection, delete the Function URL and function, delete the endpoint/config/model, and terminate the assignment instance. `aws/teardown.sh` accepts `AWS_REGION`, `SAGEMAKER_ENDPOINT_NAME`, `LAMBDA_NAME`, and `EC2_INSTANCE_ID`. Use only assignment identifiers. Verify that the endpoint no longer exists and that the instance is terminated. Then remove the assignment-specific S3 prefix contents, CloudWatch log groups, unused security group, any retained volumes or Elastic IPs, and dedicated IAM roles and key pair if created solely for this work. Keep shared buckets, roles and unrelated resources. Check Billing for expected usage and capture teardown proof.
+After evidence collection, delete the Function URL and function, delete the endpoint/config/model, and terminate the assignment instance. `aws/teardown.sh` accepts `AWS_REGION`, `SAGEMAKER_ENDPOINT_NAME`, `LAMBDA_NAME`, and `EC2_INSTANCE_ID`. Use only assignment identifiers. Verify that the endpoint no longer exists and that the instance is terminated. Then remove the assignment-specific S3 prefix contents, CloudWatch log groups, unused security group, any retained volumes or Elastic IPs, and dedicated IAM roles and key pair if created solely for this work. For VPC-connected Lambda, wait for its managed network interface to disappear before removing the Lambda security group and execution role. Keep shared buckets, roles and unrelated resources. Check Billing for expected usage and capture teardown proof.
 
 ### Native Airflow verification when a container engine is unavailable
 
