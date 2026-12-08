@@ -13,7 +13,10 @@ def request(method, path, **options):
     try:
         response = httpx.request(method, URL + path, timeout=70, **options)
         if response.is_error:
-            st.error(f"HTTP {response.status_code} · {response.json().get('detail')}")
+            detail = response.json().get("detail", response.reason_phrase)
+            if isinstance(detail, list):
+                detail = "; ".join(f"{error['loc'][-1]}: {error['msg']}" for error in detail)
+            st.error(f"HTTP {response.status_code} · {detail}")
             return None
         return response.json()
     except (httpx.HTTPError, ValueError) as exc:
