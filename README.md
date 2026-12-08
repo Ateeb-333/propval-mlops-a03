@@ -91,7 +91,7 @@ On EC2 via SSH:
 sudo apt-get update
 sudo apt-get install -y docker.io
 sudo systemctl enable --now docker
-git clone URL_FROM_REPORT propval
+git clone YOUR_PUBLIC_REPOSITORY_URL propval
 cd propval
 ```
 
@@ -143,3 +143,22 @@ python -m client.measure "$FUNCTION_URL"
 ```
 
 After evidence collection, delete the Function URL and function, delete the endpoint/config/model, and terminate the assignment instance. `aws/teardown.sh` accepts `AWS_REGION`, `SAGEMAKER_ENDPOINT_NAME`, `LAMBDA_NAME`, and `EC2_INSTANCE_ID`. Use only assignment identifiers. Verify that the endpoint no longer exists and that the instance is terminated. Then remove the assignment-specific S3 prefix contents, CloudWatch log groups, unused security group, any retained volumes or Elastic IPs, and dedicated IAM roles and key pair if created solely for this work. Keep shared buckets, roles and unrelated resources. Check Billing for expected usage and capture teardown proof.
+
+### Native Airflow verification when a container engine is unavailable
+
+Airflow 3.1.0 can parse and execute the same DAGs with the local executor. From the repository root, create a separate environment for Airflow so its constraints do not change the serving environment:
+
+```sh
+python3.12 -m venv .airflow
+.airflow/bin/pip install apache-airflow==3.1.0 \
+  --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.1.0/constraints-3.12.txt
+export AIRFLOW_HOME="$PWD/.airflow/home"
+export AIRFLOW__CORE__DAGS_FOLDER="$PWD/dags"
+export AIRFLOW__CORE__LOAD_EXAMPLES=False
+export AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS=True
+export PROPVAL_ROOT="$PWD" OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2
+export PYTHONPATH="$PWD:$PWD/.airflow/lib/python3.12/site-packages:$PWD/.venv/lib/python3.12/site-packages"
+.airflow/bin/airflow standalone
+```
+
+The all-admin mode is for the private local development instance only. In a second shell using the same exports, use `.airflow/bin/airflow dags list-import-errors` and open the local UI at port 8080. The evidence run used native Airflow standalone because Docker was unavailable.
