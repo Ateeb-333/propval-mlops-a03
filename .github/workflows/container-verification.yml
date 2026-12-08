@@ -2,6 +2,10 @@ name: Container verification
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - .github/workflows/airflow-evidence.yml
+      - client/airflow_browser_evidence.py
+      - client/capture_airflow_run.sh
   workflow_dispatch:
 permissions:
   contents: read

@@ -6,7 +6,7 @@ export AIRFLOW__CORE__LOAD_EXAMPLES=False
 export AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS=True
 export AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=True
 export AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL=5
-export PROPVAL_ROOT="$PWD" OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2
+export PROPVAL_ROOT="$PWD" PYTHONPATH="$PWD" OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2
 export SCIKIT_LEARN_DATA="$RUNNER_TEMP/sklearn-data"
 mkdir -p airflow-evidence
 python -m include.ml.load_data
@@ -14,7 +14,7 @@ python -m include.ml.train
 python -m include.ml.evaluate
 airflow standalone > airflow-evidence/standalone.txt 2>&1 &
 airflow_pid=$!
-trap 'kill "$airflow_pid" 2>/dev/null || true' EXIT
+trap 'if [[ -d "$AIRFLOW_HOME/logs" ]]; then cp -a "$AIRFLOW_HOME/logs" airflow-evidence/task-logs; fi; kill "$airflow_pid" 2>/dev/null || true' EXIT
 curl --retry 30 --retry-delay 2 --retry-connrefused --fail -sS -o /dev/null http://127.0.0.1:8080/
 for _ in {1..45}; do
     if airflow dags list -o plain 2>/dev/null | grep -q retrain_and_promote_pipeline; then
@@ -39,6 +39,8 @@ with sqlite3.connect(database) as connection:
         if result == (state,):
             print(run, state, flush=True)
             break
+        if result and result[0] in {"success", "failed"}:
+            raise SystemExit(f"{run} finished in {result[0]}, expected {state}")
         time.sleep(2)
     else:
         raise SystemExit(f"{run} did not reach {state}: {result}")
