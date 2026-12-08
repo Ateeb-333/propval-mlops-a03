@@ -7,6 +7,7 @@ COPY --chown=propval:propval app app
 COPY --chown=propval:propval include include
 COPY --chown=propval:propval artifacts/champion/model.joblib artifacts/champion/metrics.json artifacts/champion/
 COPY --chown=propval:propval artifacts/batch_stats.json artifacts/
+RUN chown propval:propval artifacts artifacts/champion
 USER propval
 ENV API_HOST=0.0.0.0 API_PORT=8000
 EXPOSE 8000
